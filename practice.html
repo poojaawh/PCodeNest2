@@ -79,7 +79,6 @@
       border: 1px solid #334155;
     }
 
-    /* Auto-Grading + Sheet Sync Score Banner */
     .score-banner {
       display: none;
       background: #ecfdf5;
@@ -205,7 +204,6 @@
     .prompt-text ul { padding-left: 20px; margin: 8px 0; }
     .prompt-text li { margin-bottom: 6px; }
 
-    /* Styling for ICSE prompt snippets & inline code */
     .prompt-snippet {
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
@@ -314,34 +312,150 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .editor-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .file-pill {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
       background: #e2e8f0;
       color: #334155;
-      padding: 3px 9px;
+      padding: 4px 9px;
       border-radius: 4px;
     }
+
+    .btn-run {
+      background: #16a34a;
+      color: white;
+      border: none;
+      padding: 6px 13px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-run:hover:not(:disabled) { background: #15803d; }
+    .btn-run:disabled { opacity: 0.6; cursor: wait; }
+    .btn-run-py { background: #2563eb; }
+    .btn-run-py:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-run-c { background: #0f766e; }
+    .btn-run-c:hover:not(:disabled) { background: #115e59; }
+
+    .btn-reset {
+      background: white;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-reset:hover:not(:disabled) { background: #f1f5f9; }
 
     .code-editor {
       width: 100%;
       flex: 1;
-      min-height: 260px;
+      min-height: 210px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 14px;
-      padding: 16px;
+      padding: 14px 16px;
       border: 1.5px solid #cbd5e1;
       border-radius: 8px;
-      resize: none;
+      resize: vertical;
       line-height: 1.5;
       background: #ffffff;
+      tab-size: 4;
     }
     .code-editor:focus { outline: none; border-color: var(--blue-primary); }
 
+    .runner-panel {
+      margin-top: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    .runner-io-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      border-top: 1px solid #e2e8f0;
+    }
+    .runner-col {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+    }
+    .runner-col:first-child {
+      border-right: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .runner-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #475569;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .stdin-box {
+      width: 100%;
+      min-height: 76px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      resize: vertical;
+      background: #ffffff;
+    }
+    .console-out {
+      margin: 0;
+      min-height: 76px;
+      max-height: 160px;
+      overflow-y: auto;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 8px 10px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .auto-verdict {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .verdict-pass {
+      background: #dcfce7;
+      border: 1px solid #16a34a;
+      color: #14532d;
+    }
+    .verdict-fail {
+      background: #fee2e2;
+      border: 1px solid #dc2626;
+      color: #7f1d1d;
+    }
+
     .solution-box {
-      margin-top: 16px;
-      padding: 16px;
+      margin-top: 14px;
+      padding: 14px 16px;
       background: #f0fdf4;
       border: 1px solid #86efac;
       border-radius: 8px;
@@ -427,7 +541,7 @@
   <div class="score-banner" id="scoreBanner">
     <div class="score-summary">
       <span id="scoreHeadline">Practice Complete!</span>
-      <span class="score-pill" id="scorePill">MCQ Score: 0 / 0</span>
+      <span class="score-pill" id="scorePill">Auto Score: 0 / 0</span>
       <span class="sync-badge" id="syncBadge">Saving score to Google Sheet...</span>
     </div>
     <span class="score-note">Review your answers and sample solutions below.</span>
@@ -460,13 +574,16 @@
 
     let currentIndex = 0;
     let userAnswers = {};
+    let userStdin = {};
+    let runOutputs = {};
     let flagged = {};
     let isGraded = false;
 
-    // Timer (elapsed count-up by default, switches to countdown if EXAM_CONFIG.durationMinutes exists)
     let elapsedSeconds = 0;
     let totalDurationSeconds = null;
     let timerInterval = null;
+    let pyodideInstance = null;
+    let pyodideLoadingPromise = null;
 
     function startTimer() {
       if (timerInterval) clearInterval(timerInterval);
@@ -501,12 +618,61 @@
       return q.answer;
     }
 
+    function detectLanguage(q) {
+      const fname = (q.fileName || "").toLowerCase().trim();
+      if (fname.endsWith(".py")) return "python";
+      if (fname.endsWith(".java")) return "java";
+      if (fname.endsWith(".c")) return "c";
+      if (fname.endsWith(".cpp")) return "cpp";
+
+      const cfgLang = ((window.EXAM_CONFIG && window.EXAM_CONFIG.language) || "").toLowerCase().trim();
+      if (cfgLang === "py" || cfgLang === "python") return "python";
+      if (cfgLang === "java") return "java";
+      if (cfgLang === "c") return "c";
+      if (cfgLang === "cpp" || cfgLang === "c++") return "cpp";
+
+      const paperLower = (paperFile || "").toLowerCase();
+      const titleLower = (worksheetTitle || "").toLowerCase();
+      const badgeLower = ((window.EXAM_CONFIG && window.EXAM_CONFIG.badgeText) || "").toLowerCase();
+      if (paperLower.includes("python") || paperLower.includes("py-") || titleLower.includes("python") || badgeLower.includes("python")) {
+        return "python";
+      }
+      if (paperLower.includes("java") || titleLower.includes("java") || badgeLower.includes("java")) {
+        return "java";
+      }
+      if (paperLower.startsWith("c-") || paperLower.includes("-c-") || badgeLower === "c") {
+        return "c";
+      }
+      return "python";
+    }
+
+    function cleanStudentOutput(raw) {
+      return String(raw || "")
+        .split("\n")
+        .filter(line => !line.trim().startsWith("//") && !line.trim().startsWith("#"))
+        .join("\n")
+        .trim();
+    }
+
+    function isAutoOutputQuestion(q) {
+      return q.type !== "mcq" && q.expectedOutput !== undefined && q.expectedOutput !== null;
+    }
+
+    function checkAutoOutputMatch(q, idx) {
+      const expected = String(q.expectedOutput).trim();
+      const typed = cleanStudentOutput(userAnswers[idx]);
+      const ran = String(runOutputs[idx] || "").trim();
+      return (
+        typed.toLowerCase() === expected.toLowerCase() ||
+        (ran !== "" && ran.toLowerCase() === expected.toLowerCase())
+      );
+    }
+
     function renderQuestion() {
       const q = window.QUESTIONS[currentIndex];
       const leftPane = document.getElementById("leftPane");
       const rightPane = document.getElementById("rightPane");
 
-      // Support both 'body' (ICSE format) and 'prompt' (standard format)
       const promptHtml = q.body || q.prompt || "";
       const correctIdx = getCorrectIndex(q);
 
@@ -563,15 +729,60 @@
         rightPane.innerHTML = optionsHtml;
       } else {
         const savedCode = userAnswers[currentIndex] !== undefined ? userAnswers[currentIndex] : (q.starterCode || "");
+        const savedStdin = userStdin[currentIndex] || "";
+        const savedConsole = runOutputs[currentIndex] !== undefined
+          ? runOutputs[currentIndex]
+          : "Click Run Code to execute and view output here.";
+        const lang = detectLanguage(q);
+
+        let runBtnHtml = "";
+        if (lang === "python") {
+          runBtnHtml = `<button type="button" class="btn-run btn-run-py" id="btnRunCode" onclick="runStudentCode()">&#9654; Run Python Code</button>`;
+        } else if (lang === "java") {
+          runBtnHtml = `<button type="button" class="btn-run" id="btnRunCode" onclick="runStudentCode()">&#9654; Run Java Code</button>`;
+        } else if (lang === "c") {
+          runBtnHtml = `<button type="button" class="btn-run btn-run-c" id="btnRunCode" onclick="runStudentCode()">&#9654; Run C Code</button>`;
+        } else {
+          runBtnHtml = `<button type="button" class="btn-run" id="btnRunCode" onclick="runStudentCode()">&#9654; Run ${lang.toUpperCase()} Code</button>`;
+        }
+
+        let autoVerdictHtml = "";
+        if (isGraded && isAutoOutputQuestion(q)) {
+          const passed = checkAutoOutputMatch(q, currentIndex);
+          autoVerdictHtml = passed
+            ? `<div class="auto-verdict verdict-pass">&#10004; Correct Output! (${q.marks || 1} / ${q.marks || 1} Marks)</div>`
+            : `<div class="auto-verdict verdict-fail">&#10008; Incorrect Output (0 / ${q.marks || 1} Marks) &mdash; Expected: <code class="inline-code">${escapeHtml(String(q.expectedOutput))}</code></div>`;
+        }
+
         rightPane.innerHTML = `
           <div class="editor-header">
             <h4 style="margin:0;">Write your solution below:</h4>
-            ${q.fileName ? `<span class="file-pill">${q.fileName}</span>` : ""}
+            <div class="editor-tools">
+              ${runBtnHtml}
+              ${!isGraded && q.starterCode ? `<button type="button" class="btn-reset" onclick="resetStarterCode()">Reset</button>` : ""}
+              ${q.fileName ? `<span class="file-pill">${escapeHtml(q.fileName)}</span>` : ""}
+            </div>
           </div>
-          <textarea class="code-editor" id="frqInput" ${isGraded ? "readonly" : ""} oninput="saveFrq(this.value)" placeholder="Write your answer or code here...">${escapeHtml(savedCode)}</textarea>
+          <textarea class="code-editor" id="frqInput" ${isGraded ? "readonly" : ""} oninput="saveFrq(this.value)" onkeydown="handleEditorTab(event)" placeholder="Write your answer or code here...">${escapeHtml(savedCode)}</textarea>
+          <div class="runner-panel">
+            <div class="runner-io-grid">
+              <div class="runner-col">
+                <div class="runner-label"><span>Program Input (stdin)</span></div>
+                <textarea class="stdin-box" id="stdinInput" oninput="saveStdin(this.value)" placeholder="Enter input() / Scanner / scanf values here (one per line)...">${escapeHtml(savedStdin)}</textarea>
+              </div>
+              <div class="runner-col">
+                <div class="runner-label">
+                  <span>Console Output</span>
+                  <span style="cursor:pointer;color:#2563eb;" onclick="clearConsole()">Clear</span>
+                </div>
+                <pre class="console-out" id="consoleOut">${escapeHtml(savedConsole)}</pre>
+              </div>
+            </div>
+          </div>
+          ${autoVerdictHtml}
           ${q.sampleSolution ? `
             <div class="solution-box" id="solBox" style="display:${isGraded ? "block" : "none"};">
-              <strong>Sample Solution (Self-Check):</strong>
+              <strong>Official Answer &amp; Sample Solution:</strong>
               <pre class="code-block" style="margin-top:8px;">${escapeHtml(q.sampleSolution)}</pre>
             </div>
           ` : ""}
@@ -583,6 +794,167 @@
       document.getElementById("btnNext").disabled = currentIndex === window.QUESTIONS.length - 1;
     }
 
+    function handleEditorTab(e) {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const el = e.target;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        el.value = el.value.substring(0, start) + "    " + el.value.substring(end);
+        el.selectionStart = el.selectionEnd = start + 4;
+        saveFrq(el.value);
+      }
+    }
+
+    function resetStarterCode() {
+      const q = window.QUESTIONS[currentIndex];
+      userAnswers[currentIndex] = q.starterCode || "";
+      renderQuestion();
+    }
+
+    function clearConsole() {
+      delete runOutputs[currentIndex];
+      const outEl = document.getElementById("consoleOut");
+      if (outEl) outEl.textContent = "";
+    }
+
+    async function ensurePyodide() {
+      if (pyodideInstance) return pyodideInstance;
+      if (!pyodideLoadingPromise) {
+        pyodideLoadingPromise = new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+          s.onload = async () => {
+            try {
+              pyodideInstance = await window.loadPyodide();
+              resolve(pyodideInstance);
+            } catch (err) {
+              reject(err);
+            }
+          };
+          s.onerror = () => reject(new Error("Could not load Python runtime."));
+          document.head.appendChild(s);
+        });
+      }
+      return pyodideLoadingPromise;
+    }
+
+    async function runPythonInBrowser(sourceCode, stdinVal, outEl) {
+      outEl.style.color = "#93c5fd";
+      outEl.textContent = pyodideInstance ? "Running Python..." : "Loading Python runtime (first run takes a few seconds)...";
+      const py = await ensurePyodide();
+      let stdoutBuf = "";
+      let stderrBuf = "";
+      const inputLines = stdinVal ? stdinVal.replace(/\r\n/g, "\n").split("\n") : [];
+      let inputPtr = 0;
+
+      py.setStdout({ batched: (msg) => { stdoutBuf += msg + "\n"; } });
+      py.setStderr({ batched: (msg) => { stderrBuf += msg + "\n"; } });
+      py.setStdin({
+        stdin: () => (inputPtr < inputLines.length ? inputLines[inputPtr++] + "\n" : "")
+      });
+
+      try {
+        await py.runPythonAsync(sourceCode);
+        if (stderrBuf && !stdoutBuf) {
+          outEl.style.color = "#fca5a5";
+          outEl.textContent = stderrBuf.trim();
+          runOutputs[currentIndex] = stderrBuf.trim();
+        } else {
+          outEl.style.color = "#86efac";
+          const combined = (stdoutBuf + (stderrBuf ? "\n[stderr]\n" + stderrBuf : "")).trimEnd();
+          outEl.textContent = combined !== "" ? combined : "(Program finished with no output)";
+          runOutputs[currentIndex] = stdoutBuf.trim();
+        }
+      } catch (pyErr) {
+        outEl.style.color = "#fca5a5";
+        outEl.textContent = String(pyErr);
+        runOutputs[currentIndex] = String(pyErr);
+      }
+    }
+
+    async function runStudentCode() {
+      const q = window.QUESTIONS[currentIndex];
+      const lang = detectLanguage(q);
+      const codeEl = document.getElementById("frqInput");
+      const stdinEl = document.getElementById("stdinInput");
+      const outEl = document.getElementById("consoleOut");
+      const runBtn = document.getElementById("btnRunCode");
+
+      if (!lang || !codeEl || !outEl) return;
+
+      let sourceCode = codeEl.value;
+      const stdinVal = stdinEl ? stdinEl.value : "";
+      runBtn.disabled = true;
+
+      try {
+        if (lang === "python") {
+          await runPythonInBrowser(sourceCode, stdinVal, outEl);
+          return;
+        }
+
+        if (lang === "java" && !/\bclass\s+[A-Za-z0-9_]+/.test(sourceCode) && q.code) {
+          const candidate = sourceCode.trim() && !sourceCode.trim().startsWith("//") ? sourceCode : q.code;
+          if (!/\bclass\s+[A-Za-z0-9_]+/.test(candidate)) {
+            sourceCode = `public class Main {\n    public static void main(String[] args) {\n${candidate}\n    }\n}`;
+          }
+        }
+
+        if (lang === "c" && !/\bmain\s*\(/.test(sourceCode)) {
+          const candidate = sourceCode.trim() && !sourceCode.trim().startsWith("//") ? sourceCode : (q.code || sourceCode);
+          if (!/\bmain\s*\(/.test(candidate)) {
+            sourceCode = `#include <stdio.h>\n#include <math.h>\nint main() {\n${candidate}\n    return 0;\n}`;
+          }
+        }
+
+        const runtimeMap = {
+          java: { language: "java", version: "15.0.2", name: q.fileName || "Main.java" },
+          c: { language: "c", version: "10.2.0", name: q.fileName || "main.c" },
+          cpp: { language: "c++", version: "10.2.0", name: q.fileName || "main.cpp" }
+        };
+
+        const cfg = runtimeMap[lang];
+        outEl.style.color = "#93c5fd";
+        outEl.textContent = `Running ${lang.toUpperCase()}...`;
+
+        const res = await fetch("https://emkc.org/api/v2/piston/execute", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            language: cfg.language,
+            version: cfg.version,
+            files: [{ name: cfg.name, content: sourceCode }],
+            stdin: stdinVal
+          })
+        });
+
+        const data = await res.json();
+        const compileErr = data.compile && data.compile.stderr ? data.compile.stderr : "";
+        const runStdout = data.run && data.run.stdout ? data.run.stdout : "";
+        const runStderr = data.run && data.run.stderr ? data.run.stderr : "";
+
+        if (compileErr) {
+          outEl.style.color = "#fca5a5";
+          outEl.textContent = "Compilation Error:\n" + compileErr;
+          runOutputs[currentIndex] = outEl.textContent;
+        } else if (runStderr && !runStdout) {
+          outEl.style.color = "#fca5a5";
+          outEl.textContent = "Runtime Error:\n" + runStderr;
+          runOutputs[currentIndex] = outEl.textContent;
+        } else {
+          outEl.style.color = "#86efac";
+          const combined = runStdout + (runStderr ? "\n[stderr]\n" + runStderr : "");
+          outEl.textContent = combined !== "" ? combined : "(Program finished with no output)";
+          runOutputs[currentIndex] = runStdout.trim();
+        }
+      } catch (err) {
+        outEl.style.color = "#fca5a5";
+        outEl.textContent = "Execution error: " + err.message;
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
     function renderNavPills() {
       const container = document.getElementById("navPills");
       container.innerHTML = "";
@@ -591,8 +963,12 @@
         const hasAns = userAnswers[idx] !== undefined && String(userAnswers[idx]).trim() !== "" && userAnswers[idx] !== q.starterCode;
         let gradeClass = "";
 
-        if (isGraded && q.type === "mcq") {
-          gradeClass = userAnswers[idx] === getCorrectIndex(q) ? "pill-correct" : "pill-wrong";
+        if (isGraded) {
+          if (q.type === "mcq") {
+            gradeClass = userAnswers[idx] === getCorrectIndex(q) ? "pill-correct" : "pill-wrong";
+          } else if (isAutoOutputQuestion(q)) {
+            gradeClass = checkAutoOutputMatch(q, idx) ? "pill-correct" : "pill-wrong";
+          }
         }
 
         btn.className = `nav-pill ${idx === currentIndex ? "active" : ""} ${hasAns ? "answered" : ""} ${gradeClass} ${flagged[idx] ? "flagged" : ""}`;
@@ -615,6 +991,10 @@
       renderNavPills();
     }
 
+    function saveStdin(val) {
+      userStdin[currentIndex] = val;
+    }
+
     function toggleFlag() {
       flagged[currentIndex] = !flagged[currentIndex];
       renderQuestion();
@@ -633,16 +1013,29 @@
       isGraded = true;
       clearInterval(timerInterval);
 
-      let totalMcq = 0;
-      let correctMcq = 0;
+      let autoEarned = 0;
+      let autoMax = 0;
+      let totalWorksheetMarks = 0;
       let frqSummary = [];
 
       window.QUESTIONS.forEach((q, idx) => {
+        const m = q.marks || 1;
+        totalWorksheetMarks += m;
+
         if (q.type === "mcq") {
-          totalMcq++;
+          autoMax += m;
           if (userAnswers[idx] === getCorrectIndex(q)) {
-            correctMcq++;
+            autoEarned += m;
           }
+        } else if (isAutoOutputQuestion(q)) {
+          autoMax += m;
+          const passed = checkAutoOutputMatch(q, idx);
+          if (passed) {
+            autoEarned += m;
+          }
+          const ans = cleanStudentOutput(userAnswers[idx]) || runOutputs[idx] || "[No Output]";
+          const label = q.id || `Q${idx + 1}`;
+          frqSummary.push(`${label} (${passed ? "PASS" : "FAIL"}): ${ans}`);
         } else {
           const ans = (userAnswers[idx] || "").trim();
           const starter = (q.starterCode || "").trim();
@@ -659,14 +1052,15 @@
       let scoreStr = "FRQ Only";
       let pctStr = "N/A";
 
-      if (totalMcq > 0) {
-        const pct = Math.round((correctMcq / totalMcq) * 100);
-        scoreStr = `${correctMcq} / ${totalMcq}`;
+      if (autoMax > 0) {
+        const pct = Math.round((autoEarned / autoMax) * 100);
+        scoreStr = `${autoEarned} / ${autoMax}`;
         pctStr = `${pct}%`;
-        pill.innerText = `MCQ Score: ${scoreStr} (${pctStr})`;
-        headline.innerText = pct >= 80 ? "Great job!" : "Practice Graded";
+        const extraNote = totalWorksheetMarks > autoMax ? ` (Total Paper: ${totalWorksheetMarks} Marks)` : "";
+        pill.innerText = `Auto Score: ${scoreStr} (${pctStr})${extraNote}`;
+        headline.innerText = pct >= 80 ? "Great job!" : "Test Graded!";
       } else {
-        pill.innerText = "Free-Response Practice Complete";
+        pill.innerText = `Submitted (${totalWorksheetMarks} Marks for Review)`;
       }
 
       banner.style.display = "flex";
@@ -676,7 +1070,6 @@
 
       renderQuestion();
 
-      // Log score & FRQ responses to Google Sheet
       const scriptUrl = sessionStorage.getItem("scriptUrl");
       const studentName = sessionStorage.getItem("studentName") || "Student";
       const studentCode = sessionStorage.getItem("studentCode") || "";
