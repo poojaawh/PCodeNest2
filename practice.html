@@ -365,7 +365,7 @@
     .code-editor {
       width: 100%;
       flex: 1;
-      min-height: 210px;
+      min-height: 200px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 14px;
       padding: 14px 16px;
@@ -384,6 +384,21 @@
       border-radius: 8px;
       background: #ffffff;
       overflow: hidden;
+    }
+    .runner-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      background: #f1f5f9;
+    }
+    .runner-buttons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .runner-io-grid {
       display: grid;
@@ -618,31 +633,26 @@
       return q.answer;
     }
 
+    function isMcqQuestion(q) {
+      const t = String(q.type || "").toLowerCase().trim();
+      return t === "mcq" && Array.isArray(q.options) && q.options.length > 0;
+    }
+
     function detectLanguage(q) {
-      const fname = (q.fileName || "").toLowerCase().trim();
+      const fname = String(q.fileName || "").toLowerCase().trim();
       if (fname.endsWith(".py")) return "python";
       if (fname.endsWith(".java")) return "java";
       if (fname.endsWith(".c")) return "c";
-      if (fname.endsWith(".cpp")) return "cpp";
 
-      const cfgLang = ((window.EXAM_CONFIG && window.EXAM_CONFIG.language) || "").toLowerCase().trim();
+      const cfgLang = String((window.EXAM_CONFIG && window.EXAM_CONFIG.language) || "").toLowerCase().trim();
       if (cfgLang === "py" || cfgLang === "python") return "python";
       if (cfgLang === "java") return "java";
       if (cfgLang === "c") return "c";
-      if (cfgLang === "cpp" || cfgLang === "c++") return "cpp";
 
-      const paperLower = (paperFile || "").toLowerCase();
-      const titleLower = (worksheetTitle || "").toLowerCase();
-      const badgeLower = ((window.EXAM_CONFIG && window.EXAM_CONFIG.badgeText) || "").toLowerCase();
-      if (paperLower.includes("python") || paperLower.includes("py-") || titleLower.includes("python") || badgeLower.includes("python")) {
-        return "python";
-      }
-      if (paperLower.includes("java") || titleLower.includes("java") || badgeLower.includes("java")) {
-        return "java";
-      }
-      if (paperLower.startsWith("c-") || paperLower.includes("-c-") || badgeLower === "c") {
-        return "c";
-      }
+      const combined = `${paperFile || ""} ${worksheetTitle || ""} ${(window.EXAM_CONFIG && window.EXAM_CONFIG.badgeText) || ""}`.toLowerCase();
+      if (combined.includes("python") || combined.includes("tuple")) return "python";
+      if (combined.includes("java")) return "java";
+      if (combined.includes("c-") || combined.includes(" c ") || combined.startsWith("c ")) return "c";
       return "python";
     }
 
@@ -655,7 +665,7 @@
     }
 
     function isAutoOutputQuestion(q) {
-      return q.type !== "mcq" && q.expectedOutput !== undefined && q.expectedOutput !== null;
+      return !isMcqQuestion(q) && q.expectedOutput !== undefined && q.expectedOutput !== null;
     }
 
     function checkAutoOutputMatch(q, idx) {
@@ -666,6 +676,38 @@
         typed.toLowerCase() === expected.toLowerCase() ||
         (ran !== "" && ran.toLowerCase() === expected.toLowerCase())
       );
+    }
+
+    function buildRunnerPanelHtml(q) {
+      const savedStdin = userStdin[currentIndex] || "";
+      const savedConsole = runOutputs[currentIndex] !== undefined
+        ? runOutputs[currentIndex]
+        : "Click a Run button above to execute your code and view output here.";
+      return `
+        <div class="runner-panel">
+          <div class="runner-bar">
+            <div class="runner-buttons">
+              <button type="button" class="btn-run btn-run-py" data-run-btn="python" onclick="runStudentCode('python')">&#9654; Run Python</button>
+              <button type="button" class="btn-run" data-run-btn="java" onclick="runStudentCode('java')">&#9654; Run Java</button>
+              <button type="button" class="btn-run btn-run-c" data-run-btn="c" onclick="runStudentCode('c')">&#9654; Run C</button>
+            </div>
+            ${!isGraded && q.starterCode ? `<button type="button" class="btn-reset" onclick="resetStarterCode()">Reset Starter</button>` : ""}
+          </div>
+          <div class="runner-io-grid">
+            <div class="runner-col">
+              <div class="runner-label"><span>Program Input (stdin)</span></div>
+              <textarea class="stdin-box" id="stdinInput" oninput="saveStdin(this.value)" placeholder="Enter input() / Scanner / scanf values here (one per line)...">${escapeHtml(savedStdin)}</textarea>
+            </div>
+            <div class="runner-col">
+              <div class="runner-label">
+                <span>Console Output</span>
+                <span style="cursor:pointer;color:#2563eb;" onclick="clearConsole()">Clear</span>
+              </div>
+              <pre class="console-out" id="consoleOut">${escapeHtml(savedConsole)}</pre>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     function renderQuestion() {
@@ -691,7 +733,7 @@
         ${q.code ? `<pre class="code-block">${escapeHtml(q.code)}</pre>` : ""}
       `;
 
-      if (q.type === "mcq") {
+      if (isMcqQuestion(q)) {
         const letters = ["A", "B", "C", "D"];
         let optionsHtml = `<h4 style="margin-top:0;">Select the best answer:</h4>`;
         q.options.forEach((opt, idx) => {
@@ -725,27 +767,17 @@
           <div class="solution-box" id="solBox" style="display:${isGraded ? "block" : "none"};">
             <strong>Answer &amp; Explanation:</strong> ${q.explanation || "Correct option is " + letters[correctIdx] + "."}
           </div>
+          <details style="margin-top:14px;">
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#1d4ed8;">Open Scratchpad Runner (Python / Java / C)</summary>
+            <div style="margin-top:8px;">
+              <textarea class="code-editor" id="frqInput" style="min-height:110px;" oninput="saveFrq(this.value)" onkeydown="handleEditorTab(event)" placeholder="Test snippet here...">${escapeHtml(userAnswers[currentIndex] && typeof userAnswers[currentIndex] === "string" ? userAnswers[currentIndex] : (q.code || ""))}</textarea>
+              ${buildRunnerPanelHtml(q)}
+            </div>
+          </details>
         `;
         rightPane.innerHTML = optionsHtml;
       } else {
-        const savedCode = userAnswers[currentIndex] !== undefined ? userAnswers[currentIndex] : (q.starterCode || "");
-        const savedStdin = userStdin[currentIndex] || "";
-        const savedConsole = runOutputs[currentIndex] !== undefined
-          ? runOutputs[currentIndex]
-          : "Click Run Code to execute and view output here.";
-        const lang = detectLanguage(q);
-
-        let runBtnHtml = "";
-        if (lang === "python") {
-          runBtnHtml = `<button type="button" class="btn-run btn-run-py" id="btnRunCode" onclick="runStudentCode()">&#9654; Run Python Code</button>`;
-        } else if (lang === "java") {
-          runBtnHtml = `<button type="button" class="btn-run" id="btnRunCode" onclick="runStudentCode()">&#9654; Run Java Code</button>`;
-        } else if (lang === "c") {
-          runBtnHtml = `<button type="button" class="btn-run btn-run-c" id="btnRunCode" onclick="runStudentCode()">&#9654; Run C Code</button>`;
-        } else {
-          runBtnHtml = `<button type="button" class="btn-run" id="btnRunCode" onclick="runStudentCode()">&#9654; Run ${lang.toUpperCase()} Code</button>`;
-        }
-
+        const savedCode = userAnswers[currentIndex] !== undefined ? userAnswers[currentIndex] : (q.starterCode || q.code || "");
         let autoVerdictHtml = "";
         if (isGraded && isAutoOutputQuestion(q)) {
           const passed = checkAutoOutputMatch(q, currentIndex);
@@ -758,27 +790,11 @@
           <div class="editor-header">
             <h4 style="margin:0;">Write your solution below:</h4>
             <div class="editor-tools">
-              ${runBtnHtml}
-              ${!isGraded && q.starterCode ? `<button type="button" class="btn-reset" onclick="resetStarterCode()">Reset</button>` : ""}
               ${q.fileName ? `<span class="file-pill">${escapeHtml(q.fileName)}</span>` : ""}
             </div>
           </div>
           <textarea class="code-editor" id="frqInput" ${isGraded ? "readonly" : ""} oninput="saveFrq(this.value)" onkeydown="handleEditorTab(event)" placeholder="Write your answer or code here...">${escapeHtml(savedCode)}</textarea>
-          <div class="runner-panel">
-            <div class="runner-io-grid">
-              <div class="runner-col">
-                <div class="runner-label"><span>Program Input (stdin)</span></div>
-                <textarea class="stdin-box" id="stdinInput" oninput="saveStdin(this.value)" placeholder="Enter input() / Scanner / scanf values here (one per line)...">${escapeHtml(savedStdin)}</textarea>
-              </div>
-              <div class="runner-col">
-                <div class="runner-label">
-                  <span>Console Output</span>
-                  <span style="cursor:pointer;color:#2563eb;" onclick="clearConsole()">Clear</span>
-                </div>
-                <pre class="console-out" id="consoleOut">${escapeHtml(savedConsole)}</pre>
-              </div>
-            </div>
-          </div>
+          ${buildRunnerPanelHtml(q)}
           ${autoVerdictHtml}
           ${q.sampleSolution ? `
             <div class="solution-box" id="solBox" style="display:${isGraded ? "block" : "none"};">
@@ -873,19 +889,24 @@
       }
     }
 
-    async function runStudentCode() {
+    function setRunButtonsDisabled(disabled) {
+      document.querySelectorAll("[data-run-btn]").forEach(btn => {
+        btn.disabled = disabled;
+      });
+    }
+
+    async function runStudentCode(forcedLang) {
       const q = window.QUESTIONS[currentIndex];
-      const lang = detectLanguage(q);
+      const lang = forcedLang || detectLanguage(q);
       const codeEl = document.getElementById("frqInput");
       const stdinEl = document.getElementById("stdinInput");
       const outEl = document.getElementById("consoleOut");
-      const runBtn = document.getElementById("btnRunCode");
 
-      if (!lang || !codeEl || !outEl) return;
+      if (!codeEl || !outEl) return;
 
       let sourceCode = codeEl.value;
       const stdinVal = stdinEl ? stdinEl.value : "";
-      runBtn.disabled = true;
+      setRunButtonsDisabled(true);
 
       try {
         if (lang === "python") {
@@ -893,8 +914,8 @@
           return;
         }
 
-        if (lang === "java" && !/\bclass\s+[A-Za-z0-9_]+/.test(sourceCode) && q.code) {
-          const candidate = sourceCode.trim() && !sourceCode.trim().startsWith("//") ? sourceCode : q.code;
+        if (lang === "java" && !/\bclass\s+[A-Za-z0-9_]+/.test(sourceCode)) {
+          const candidate = sourceCode.trim() && !sourceCode.trim().startsWith("//") ? sourceCode : (q.code || sourceCode);
           if (!/\bclass\s+[A-Za-z0-9_]+/.test(candidate)) {
             sourceCode = `public class Main {\n    public static void main(String[] args) {\n${candidate}\n    }\n}`;
           }
@@ -909,8 +930,7 @@
 
         const runtimeMap = {
           java: { language: "java", version: "15.0.2", name: q.fileName || "Main.java" },
-          c: { language: "c", version: "10.2.0", name: q.fileName || "main.c" },
-          cpp: { language: "c++", version: "10.2.0", name: q.fileName || "main.cpp" }
+          c: { language: "c", version: "10.2.0", name: q.fileName || "main.c" }
         };
 
         const cfg = runtimeMap[lang];
@@ -951,7 +971,7 @@
         outEl.style.color = "#fca5a5";
         outEl.textContent = "Execution error: " + err.message;
       } finally {
-        runBtn.disabled = false;
+        setRunButtonsDisabled(false);
       }
     }
 
@@ -964,7 +984,7 @@
         let gradeClass = "";
 
         if (isGraded) {
-          if (q.type === "mcq") {
+          if (isMcqQuestion(q)) {
             gradeClass = userAnswers[idx] === getCorrectIndex(q) ? "pill-correct" : "pill-wrong";
           } else if (isAutoOutputQuestion(q)) {
             gradeClass = checkAutoOutputMatch(q, idx) ? "pill-correct" : "pill-wrong";
@@ -1022,7 +1042,7 @@
         const m = q.marks || 1;
         totalWorksheetMarks += m;
 
-        if (q.type === "mcq") {
+        if (isMcqQuestion(q)) {
           autoMax += m;
           if (userAnswers[idx] === getCorrectIndex(q)) {
             autoEarned += m;
@@ -1037,8 +1057,8 @@
           const label = q.id || `Q${idx + 1}`;
           frqSummary.push(`${label} (${passed ? "PASS" : "FAIL"}): ${ans}`);
         } else {
-          const ans = (userAnswers[idx] || "").trim();
-          const starter = (q.starterCode || "").trim();
+          const ans = String(userAnswers[idx] || "").trim();
+          const starter = String(q.starterCode || "").trim();
           const label = q.id || `Q${idx + 1}`;
           frqSummary.push(`${label}: ${ans && ans !== starter ? ans : "[No Answer]"}`);
         }
